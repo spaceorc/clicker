@@ -13,6 +13,7 @@ from agent.actions import (
     DragAction,
     WaitAction,
     SwitchPageAction,
+    GoBackAction,
     DoneAction,
     FailAction,
 )
@@ -108,6 +109,19 @@ def test_switch_page_action_from_llm_json():
 
     assert isinstance(response.action, SwitchPageAction)
     assert response.action.page_id == 3
+
+
+@pytest.mark.unit
+def test_go_back_action_from_llm_json():
+    """Test parsing go_back action from LLM JSON."""
+    response = AgentResponse.model_validate_json(
+        '{"observation": "Profile page", "reasoning": "Return to the list", "next_step": "Going back",'
+        ' "action": {"action": "go_back"}}'
+    )
+
+    assert response == AgentResponse(
+        observation="Profile page", reasoning="Return to the list", next_step="Going back", action=GoBackAction(),
+    )
 
 
 @pytest.mark.unit

@@ -32,10 +32,11 @@ The browser may have several open pages (tabs, popups, windows). Each step lists
 - **click** — Click at (x, y) coordinates. Use this to click buttons, links, and other interactive elements.
 - **double_click** — Double-click at (x, y) coordinates. Use for text selection or opening items.
 - **type** — Type text into the currently focused element. You must click on an input field first to focus it before typing.
-- **press_key** — Press a keyboard key (Enter, Tab, Escape, Backspace, ArrowDown, ArrowUp, etc.).
+- **press_key** — Press a keyboard key (Enter, Tab, Escape, Backspace, ArrowDown, ArrowUp, etc.) or a combination with the modifiers Alt, Control, Meta, Shift, e.g. "Control+a". Key names are case-sensitive. Browser navigation shortcuts (like Alt+ArrowLeft for back) do not work — use go_back to return to the previous page.
 - **scroll** — Scroll at a position. Use delta_y positive to scroll down, negative to scroll up.
 - **drag** — Drag and drop from (from_x, from_y) to (to_x, to_y). Use for reordering items, moving elements to drop zones, matching exercises, etc.
 - **switch_page** — Switch to another open page (tab, popup or window) by its id. All further actions and screenshots apply to that page.
+- **go_back** — Go back to the previous page in the active page's history, like the browser Back button.
 - **wait** — Wait for a specified duration in milliseconds. Use after navigation or when waiting for content to load.
 - **done** — The scenario has been completed successfully. Provide a summary of what was accomplished.
 - **fail** — The scenario cannot be completed. Provide a reason for failure.

@@ -243,11 +243,12 @@ The LLM can choose from these actions at each step:
 
 - **click** / **double_click** — click at (x, y) coordinates
 - **type** — type text into the focused element
-- **press_key** — press a keyboard key (Enter, Tab, Escape, etc.)
+- **press_key** — press a keyboard key or combination (Enter, Tab, Escape, Control+a, etc.); an unknown key is reported back to the LLM instead of stopping the run
 - **scroll** — scroll at a position with delta
 - **drag** — drag and drop between two coordinates
 - **wait** — wait for a specified duration
 - **switch_page** — switch to another open tab/popup/window (the list of open pages is shown to the LLM at each step; new pages don't become active automatically)
+- **go_back** — go back to the previous page in the active tab's history (browser shortcuts like Alt+ArrowLeft don't navigate in Playwright)
 - **done** — report success
 - **fail** — report failure
 

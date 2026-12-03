@@ -1,11 +1,12 @@
 """Unit tests for the agent loop with fake browser and LLMs."""
 
 import base64
+from unittest.mock import ANY
 
 import pytest
 
 from agent.actions import AgentResponse
-from agent.loop import run_agent
+from agent.loop import AgentResult, run_agent
 from browser.controller import PageInfo, ViewportSize
 from llm_caller import TextContent, UsageStats
 
@@ -15,8 +16,10 @@ class FakeBrowser:
 
     viewport = ViewportSize()
 
-    def __init__(self) -> None:
+    def __init__(self, go_back_error: str | None = None) -> None:
         self._screen = 0
+        self._go_back_error = go_back_error
+        self.go_back_calls = 0
 
     async def screenshot_base64(self) -> str:
         return base64.b64encode(f"screen {self._screen}".encode()).decode()
@@ -29,6 +32,15 @@ class FakeBrowser:
 
     async def click(self, x: int, y: int) -> None:
         self._screen += 1
+
+    async def go_back(self) -> None:
+        self.go_back_calls += 1
+        if self._go_back_error:
+            raise ValueError(self._go_back_error)
+        self._screen += 1
+
+    async def press_key(self, key: str) -> None:
+        raise ValueError(f'Unknown key: "{key}"')
 
     async def wait(self, ms: int) -> None:
         pass
@@ -92,3 +104,57 @@ async def test_timeout_counts_time_spent_before_resume(timeout_seconds: int, suc
     assert result.success is success
     if not success:
         assert result.summary.startswith("Timeout")
+
+
+@pytest.mark.unit
+async def test_failed_key_press_is_reported_to_agent():
+    """A key the browser rejects is shown to the agent on the next step instead of stopping the run."""
+    script = [
+        {"action": {"action": "press_key", "key": "alt"}},
+        {"action": {"action": "done", "summary": "ok"}},
+    ]
+    calls: list[tuple[str, str]] = []
+    llm = FakeLlm("fast-model", script, calls)
+
+    result = await run_agent(llm, FakeBrowser(), "scenario")  # type: ignore[arg-type]
+
+    assert result == AgentResult(
+        success=True, summary="ok", steps_taken=2, usage=ANY, model="fast-model", usage_by_model=ANY,
+        final_url="https://example.com",
+    )
+    pages = "Open pages:\n  [1] (active) Example — https://example.com"
+    assert calls == [
+        ("fast-model", f"Current URL: https://example.com\n{pages}\nStep 1. What should I do next?"),
+        (
+            "fast-model",
+            f'Current URL: https://example.com\n{pages}\nPrevious action failed: Unknown key: "alt"\nStep 2. What should I do next?',
+        ),
+    ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("go_back_error", "error_text"), [
+    (None, ""),
+    ("There is no previous page in this tab's history", "\nPrevious action failed: There is no previous page in this tab's history"),
+])
+async def test_go_back_is_executed_and_its_error_reported(go_back_error: str | None, error_text: str):
+    """go_back reaches the browser; if it fails, the agent sees the error on the next step and the run goes on."""
+    script = [
+        {"action": {"action": "go_back"}},
+        {"action": {"action": "done", "summary": "ok"}},
+    ]
+    calls: list[tuple[str, str]] = []
+    browser = FakeBrowser(go_back_error=go_back_error)
+
+    result = await run_agent(FakeLlm("fast-model", script, calls), browser, "scenario")  # type: ignore[arg-type]
+
+    assert result == AgentResult(
+        success=True, summary="ok", steps_taken=2, usage=ANY, model="fast-model", usage_by_model=ANY,
+        final_url="https://example.com",
+    )
+    assert browser.go_back_calls == 1
+    pages = "Open pages:\n  [1] (active) Example — https://example.com"
+    assert calls == [
+        ("fast-model", f"Current URL: https://example.com\n{pages}\nStep 1. What should I do next?"),
+        ("fast-model", f"Current URL: https://example.com\n{pages}{error_text}\nStep 2. What should I do next?"),
+    ]

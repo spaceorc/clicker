@@ -23,6 +23,7 @@ from .actions import (
     DoubleClickAction,
     DragAction,
     FailAction,
+    GoBackAction,
     PressKeyAction,
     ScrollAction,
     SwitchPageAction,
@@ -67,11 +68,19 @@ async def _execute_action(browser: BrowserController, action: AgentResponse) -> 
         case TypeAction():
             await browser.type_text(act.text)
         case PressKeyAction():
-            await browser.press_key(act.key)
+            try:
+                await browser.press_key(act.key)
+            except ValueError as e:
+                return str(e)
         case ScrollAction():
             await browser.scroll(act.x, act.y, act.delta_x, act.delta_y)
         case DragAction():
             await browser.drag(act.from_x, act.from_y, act.to_x, act.to_y)
+        case GoBackAction():
+            try:
+                await browser.go_back()
+            except ValueError as e:
+                return str(e)
         case WaitAction():
             await browser.wait(act.ms)
             return None  # already waited, skip post-action delay
