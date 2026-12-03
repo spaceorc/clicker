@@ -32,7 +32,7 @@ class PressKeyAction(BaseModel):
     """Press a keyboard key."""
 
     action: Literal["press_key"] = "press_key"
-    key: str = Field(description="Key to press (e.g. Enter, Tab, Escape, Backspace)")
+    key: str = Field(description="Key or combination to press, in Playwright key names (e.g. Enter, Tab, Escape, Backspace, Control+a)")
 
 
 class ScrollAction(BaseModel):
@@ -69,6 +69,12 @@ class SwitchPageAction(BaseModel):
     page_id: int = Field(description="Id of the page to switch to, from the list of open pages")
 
 
+class GoBackAction(BaseModel):
+    """Go back to the previous page, like the browser Back button."""
+
+    action: Literal["go_back"] = "go_back"
+
+
 class DoneAction(BaseModel):
     """Scenario completed successfully."""
 
@@ -84,7 +90,7 @@ class FailAction(BaseModel):
 
 
 Action = Annotated[
-    ClickAction | DoubleClickAction | TypeAction | PressKeyAction | ScrollAction | DragAction | WaitAction | SwitchPageAction | DoneAction | FailAction,
+    ClickAction | DoubleClickAction | TypeAction | PressKeyAction | ScrollAction | DragAction | WaitAction | SwitchPageAction | GoBackAction | DoneAction | FailAction,
     Field(discriminator="action"),
 ]
 

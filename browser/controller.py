@@ -11,12 +11,32 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 from playwright.async_api import Browser, BrowserContext, Page, async_playwright
+from playwright.async_api import Error as PlaywrightError
 
 logger = logging.getLogger(__name__)
 
 _GRID_STEP = 100
 _GRID_COLOR = (255, 0, 0, 80)
 _LABEL_COLOR = (255, 0, 0, 180)
+_MODIFIERS = {
+    "alt": "Alt", "option": "Alt",
+    "ctrl": "Control", "control": "Control",
+    "shift": "Shift",
+    "meta": "Meta", "cmd": "Meta", "command": "Meta",
+    "controlormeta": "ControlOrMeta",
+}
+
+
+def normalize_key(key: str) -> str:
+    """Fix modifier names in a key combination to Playwright's spelling, e.g. 'alt+ArrowLeft' -> 'Alt+ArrowLeft'.
+
+    The last key is left as is: its case matters ('a' vs 'A').
+    """
+    parts = key.split("+")
+    if len(parts) < 2 or "" in parts:  # a single key, or a combination with the '+' key itself
+        return key
+    *modifiers, last = parts
+    return "+".join([_MODIFIERS.get(m.lower(), m) for m in modifiers] + [last])
 
 
 def _draw_grid(screenshot_bytes: bytes, width: int, height: int) -> bytes:
@@ -240,9 +260,35 @@ class BrowserController:
         await self.page.keyboard.type(text)
 
     async def press_key(self, key: str) -> None:
-        """Press a keyboard key (Enter, Tab, Escape, etc.)."""
+        """Press a keyboard key or combination (Enter, Tab, Escape, Control+a, etc.).
+
+        Raises ValueError if Playwright does not know the key.
+        """
+        key = normalize_key(key)
         logger.info("Pressing key: %s", key)
-        await self.page.keyboard.press(key)
+        try:
+            await self.page.keyboard.press(key)
+        except PlaywrightError as e:
+            if "Unknown key" not in e.message:
+                raise
+            raise ValueError(
+                f"{e.message}. Key names are case-sensitive (Enter, Escape, ArrowLeft, a); "
+                "combine them with the modifiers Alt, Control, Meta, Shift like 'Control+a'"
+            ) from e
+
+    async def go_back(self) -> None:
+        """Go back to the previous page in the active page's history.
+
+        Raises ValueError if there is no previous page or the navigation fails.
+        """
+        logger.info("Going back")
+        try:
+            await self.page.go_back(wait_until="commit")
+            if self.page.url == "about:blank":  # went past the first page to the tab's initial blank entry
+                await self.page.go_forward(wait_until="commit")
+                raise ValueError("There is no previous page in this tab's history")
+        except PlaywrightError as e:
+            raise ValueError(f"Could not go back: {e.message}") from e
 
     async def scroll(self, x: int, y: int, delta_x: int, delta_y: int) -> None:
         """Scroll at a given position."""
