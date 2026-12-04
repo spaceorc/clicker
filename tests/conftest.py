@@ -1,4 +1,4 @@
-"""Pytest fixtures for integration tests."""
+"""Pytest fixtures shared by the tests (a real headless browser, an LLM caller, temp dirs)."""
 
 import pytest
 from pathlib import Path
