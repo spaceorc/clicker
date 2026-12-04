@@ -6,7 +6,7 @@
 # Install test dependencies
 uv sync --dev
 
-# Run unit tests only (fast, no API calls, parallel execution)
+# Run unit and browser tests (fast, no API calls, parallel execution)
 make test
 
 # Run integration tests (slow, makes real LLM API calls, parallel execution)
@@ -37,6 +37,11 @@ uv run pytest -v
 - `session.py` - serialization/deserialization
 - `agent/actions.py` - Pydantic model validation
 - Schema conversion (Gemini/OpenAI)
+
+### Browser tests
+- `tests/test_browser.py`, not marked `unit` or `integration`
+- Drive a real headless Chromium (the `browser` fixture) on local `data:` URLs or routed fake hosts, no network
+- No API calls; run by `make test` (a few seconds)
 
 ### Integration tests
 - Slow (30-60 seconds each)
