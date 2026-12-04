@@ -282,11 +282,18 @@ class BrowserController:
         Raises ValueError if there is no previous page or the navigation fails.
         """
         logger.info("Going back")
+        # Check the history first: page.go_back() silently does nothing in a tab without a previous entry
+        # (a popup), and in a tab opened by us it would step back to the initial about:blank entry.
+        cdp = await self.page.context.new_cdp_session(self.page)
+        try:
+            history = await cdp.send("Page.getNavigationHistory")
+        finally:
+            await cdp.detach()
+        index = history["currentIndex"]
+        if index == 0 or history["entries"][index - 1]["url"] == "about:blank":
+            raise ValueError("There is no previous page in this tab's history")
         try:
             await self.page.go_back(wait_until="commit")
-            if self.page.url == "about:blank":  # went past the first page to the tab's initial blank entry
-                await self.page.go_forward(wait_until="commit")
-                raise ValueError("There is no previous page in this tab's history")
         except PlaywrightError as e:
             raise ValueError(f"Could not go back: {e.message}") from e
 

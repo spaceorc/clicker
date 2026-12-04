@@ -62,3 +62,34 @@ async def test_go_back_from_first_page_is_reported(browser):
 
     assert str(exc_info.value) == "There is no previous page in this tab's history"
     assert await browser.current_url() == "data:text/html,one"
+
+
+async def test_go_back_follows_same_document_navigation(browser):
+    """go_back undoes a history.pushState navigation of a single-page app."""
+    await browser.navigate("data:text/html,one")
+    await browser.page.evaluate("history.pushState({}, '', '#two')")
+
+    await browser.go_back()
+
+    assert await browser.current_url() == "data:text/html,one"
+
+
+async def test_go_back_in_popup_without_history_is_reported(browser):
+    """A popup starts its history at its own page: going back there is reported, not silently ignored."""
+    await browser.page.context.route("http://clicker.test/**", lambda route: route.fulfill(
+        content_type="text/html",
+        body="<a id=open href='/popup' target=_blank>open</a>" if route.request.url.endswith("/start") else "popup",
+    ))
+    await browser.navigate("http://clicker.test/start")
+    async with browser.page.context.expect_page() as popup_info:
+        await browser.page.click("#open")
+    popup = await popup_info.value
+    await popup.wait_for_load_state()
+    pages = await browser.list_pages()
+    await browser.switch_page(next(info.id for info in pages if info.url == "http://clicker.test/popup"))
+
+    with pytest.raises(ValueError) as exc_info:
+        await browser.go_back()
+
+    assert str(exc_info.value) == "There is no previous page in this tab's history"
+    assert await browser.current_url() == "http://clicker.test/popup"
